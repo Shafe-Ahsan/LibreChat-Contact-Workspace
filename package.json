@@ -184,5 +184,9 @@
       "admin/",
       "packages/"
     ]
+  },
+  "dependencies": {
+    "csv-parser": "^3.2.1",
+    "multer": "^2.1.1"
   }
 }

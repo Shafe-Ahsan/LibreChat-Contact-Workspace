@@ -1,3 +1,4 @@
+const buildContactContext = require('~/server/services/buildContactContext');
 const { nanoid } = require('nanoid');
 const { logger } = require('@librechat/data-schemas');
 const { Callback, ToolEndHandler, formatAgentMessages } = require('@librechat/agents');
@@ -460,9 +461,33 @@ const OpenAIChatCompletionController = async (req, res) => {
 
     const summarizationConfig = appConfig?.summarization;
 
-    const openaiMessages = convertMessages(request.messages);
+    // Convert incoming messages
+const openaiMessages = convertMessages(request.messages);
 
-    const toolSet = buildToolSet(primaryConfig);
+// Get latest user message
+const latestMessage =
+  request.messages[request.messages.length - 1]?.content || "";
+
+// Build contact context
+const contactContext = await buildContactContext(latestMessage);
+
+// Inject contact context into system prompt
+if (contactContext) {
+  openaiMessages.unshift({
+    role: "system",
+    content: `
+You have access to the user's contact workspace.
+
+Relevant Contacts:
+${contactContext}
+
+Use these contacts to answer user questions accurately.
+Only use contact information when relevant to the query.
+`,
+  });
+}
+
+const toolSet = buildToolSet(primaryConfig);
     const formatted = formatAgentMessages(openaiMessages, {}, toolSet);
     const formattedMessages = formatted.messages;
     const initialSummary = formatted.summary;

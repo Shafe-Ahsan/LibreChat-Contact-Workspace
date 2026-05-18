@@ -1,3 +1,6 @@
+const contactImportRoute = require('./routes/contactImport');
+const contactRoutes = require("./routes/contacts");
+const contactImportRoutes = require("./routes/contactImport");
 const telemetry = require('./telemetry');
 const fs = require('fs');
 const path = require('path');
@@ -10,6 +13,8 @@ const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const mongoSanitize = require('express-mongo-sanitize');
 const { logger, runAsSystem } = require('@librechat/data-schemas');
+
+
 const {
   isEnabled,
   apiNotFound,
@@ -209,11 +214,17 @@ const startServer = async () => {
 
   app.use('/api/tags', routes.tags);
   app.use('/api/mcp', routes.mcp);
+  app.use('/api/contacts', contactRoutes);
+  app.use('/api/contact-import', contactImportRoutes);
 
   app.use('/metrics', metricsRouter);
 
   /** 404 for unmatched API routes */
   app.use('/api', apiNotFound);
+  app.use(
+  '/api/contact-import',
+  contactImportRoutes
+);
 
   /** SPA fallback - serve index.html for all unmatched routes */
   app.use((req, res) => {
@@ -237,7 +248,8 @@ const startServer = async () => {
   }
   /** Error handler (must be last - Express identifies error middleware by its 4-arg signature) */
   app.use(ErrorController);
-
+  
+  app.use('/api/contact-import', contactImportRoute);
   app.listen(port, host, async (err) => {
     if (err) {
       logger.error('Failed to start server:', err);

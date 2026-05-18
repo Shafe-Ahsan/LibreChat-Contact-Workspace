@@ -1,3 +1,4 @@
+
 require('events').EventEmitter.defaultMaxListeners = 100;
 const { logger } = require('@librechat/data-schemas');
 const { getBufferString, HumanMessage } = require('@librechat/agents/langchain/messages');
@@ -799,6 +800,125 @@ class AgentClient extends BaseClient {
    * @param {AbortController} [params.abortController]
    */
   async chatCompletion({ payload, userMCPAuthMap, abortController = null }) {
+    // ================================
+// CONTACT SEARCH INJECTION
+// ================================
+// ================================
+// CONTACT SEARCH INJECTION
+// ================================
+
+const Contact = require('~/models/Contact');
+
+try {
+
+  let latestUserMessage =
+    payload[payload.length - 1]?.content || '';
+
+  if (typeof latestUserMessage !== 'string') {
+    latestUserMessage = JSON.stringify(latestUserMessage);
+  }
+
+  console.log('USER QUERY:', latestUserMessage);
+
+  // =====================================
+  // EXTRACT IMPORTANT SEARCH TERMS
+  // =====================================
+
+  const lower = latestUserMessage.toLowerCase();
+
+  let searchTerms = [];
+
+  // company queries
+  const companyMatch = latestUserMessage.match(/at (.+)/i);
+  if (companyMatch) {
+    searchTerms.push(companyMatch[1]);
+  }
+
+  // about person queries
+  const aboutMatch = latestUserMessage.match(/about (.+)/i);
+  if (aboutMatch) {
+    searchTerms.push(aboutMatch[1]);
+  }
+
+  // interested in queries
+  const interestMatch = latestUserMessage.match(/interested in (.+)/i);
+  if (interestMatch) {
+    searchTerms.push(interestMatch[1]);
+  }
+  const locationMatch =
+  latestUserMessage.match(/in (.+)/i);
+
+if (locationMatch) {
+  searchTerms.push(locationMatch[1]);
+}
+
+  // fallback
+  if (searchTerms.length === 0) {
+    searchTerms.push(latestUserMessage);
+  }
+
+  console.log('SEARCH TERMS:', searchTerms);
+
+  // =====================================
+  // BUILD SEARCH QUERY
+  // =====================================
+
+  const searchRegex = searchTerms.join('|');
+
+  const contacts = await Contact.find({
+    $or: [
+      { name: { $regex: searchRegex, $options: 'i' } },
+      { company: { $regex: searchRegex, $options: 'i' } },
+      { role: { $regex: searchRegex, $options: 'i' } },
+      { notes: { $regex: searchRegex, $options: 'i' } },
+      { "attributes.Industry": { $regex: searchRegex, $options: 'i' } },
+      { "attributes.Location": { $regex: searchRegex, $options: 'i' } },
+      { "attributes.Interests": { $regex: searchRegex, $options: 'i' } },
+      { "attributes.Tags": { $regex: searchRegex, $options: 'i' } },
+    ],
+  }).limit(10);
+
+  console.log('FOUND CONTACTS:', contacts.length);
+
+  if (contacts.length > 0) {
+
+    const contactContext = contacts.map((c) => `
+Name: ${c.name}
+Company: ${c.company}
+Role: ${c.role}
+Email: ${c.email}
+Notes: ${c.notes}
+Attributes: ${JSON.stringify(c.attributes)}
+`).join('\n');
+
+    payload.unshift({
+      role: 'system',
+      content: `
+You are a contacts assistant.
+
+Use ONLY the contacts below to answer.
+
+CONTACT DATABASE:
+${contactContext}
+
+Rules:
+- Answer directly
+- If contact exists, NEVER say "I don't know"
+- Keep answers concise
+- Mention company, role, notes, and attributes when relevant
+`,
+    });
+
+    console.log('CONTACT CONTEXT INJECTED');
+  }
+
+} catch (err) {
+  console.error('CONTACT SEARCH ERROR:', err);
+}
+
+// ================================
+// KEEP ALL ORIGINAL CODE BELOW
+// ================================
     /** @type {Partial<GraphRunnableConfig>} */
     let config;
     /** @type {ReturnType<createRun>} */

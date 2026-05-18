@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import Contacts from '~/pages/Contacts';
 import {
   Login,
   VerifyEmail,
@@ -71,6 +72,7 @@ export const router = createBrowserRouter(
           path: 'register',
           element: <Registration />,
         },
+        
         {
           path: 'forgot-password',
           element: <RequestPasswordReset />,
@@ -113,6 +115,9 @@ export const router = createBrowserRouter(
               index: true,
               element: <Navigate to="/c/new" replace={true} />,
             },
+            {
+            path: 'contacts',
+  element: <Contacts />,},
             {
               path: 'c/:conversationId?',
               element: <ChatRoute />,
